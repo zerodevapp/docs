@@ -29,7 +29,7 @@ export function Activity() {
 }
 ```
 
-A page holds two kinds of item. A parsed transaction has an `operation`, a `status`, amounts and fees. An item with `kind: 'unparsed'` is a transaction the provider could not interpret, and it carries only a hash, and a chain and timestamp when known. Every item has an `id`. See the [data model](/wallets/transaction-history/reference#data-model).
+A page holds two kinds of item. A parsed transaction has an `operation`, a `status`, amounts and fees. An item with `kind: 'unparsed'` is a transaction that could not be interpreted, and it carries only a hash, and a chain and timestamp when known. Every item has an `id`. See the [data model](/wallets/transaction-history/reference#data-model).
 
 :::info
 The hook is exported from `@zerodev/wallet-react-ui` and from `@zerodev/wallet-data`. An app that does not use the Wallet UI Kit installs `@zerodev/wallet-data` and imports it from there.
@@ -57,8 +57,8 @@ The hook returns the TanStack infinite query result, with `data.pages`, `fetchNe
 
 | Field | Type | Description |
 | --- | --- | --- |
-| `refresh` | `() => Promise` | Refetches every loaded page and fetches the first page past the cache. Spends one lookup. |
-| `waitForTransaction` | `(txHash: string) => Promise<boolean>` | Resolves `true` once the hash is in a loaded page. Checks the loaded pages first, then refreshes at most 6 times over about 51 seconds. Resolves `false` on timeout, on unmount, or when the monthly budget is spent. |
+| `refresh` | `() => Promise` | Refetches every loaded page and fetches the first page past the cache. Spends one [lookup](/wallets/transaction-history/reference#limits). |
+| `waitForTransaction` | `(txHash: string) => Promise<boolean>` | Resolves `true` once the hash is in a loaded page. Checks the loaded pages first, then refreshes at most 6 times over about 51 seconds. Resolves `false` on timeout, on unmount, or when a monthly limit is reached. |
 | `isLoadMoreError` | `boolean` | `true` when the last `fetchNextPage` failed. The loaded pages stay. |
 | `isRefreshError` | `boolean` | `true` when a refetch or `refresh()` failed with pages already loaded. |
 | `unsupportedWallet` | `boolean` | `true` when a wallet other than ZeroDev Wallet is connected. Nothing is fetched. |
@@ -179,7 +179,7 @@ const nextPage = firstPage.next
   : undefined
 ```
 
-To call it from your own TanStack query, pass the retry policy the hook uses. It does not retry a request that cannot succeed, such as an expired session or a spent budget.
+To call it from your own TanStack query, pass the retry policy the hook uses. It does not retry a request that cannot succeed, such as an expired session or a reached monthly limit.
 
 ```ts
 import {

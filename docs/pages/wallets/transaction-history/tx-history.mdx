@@ -110,7 +110,7 @@ The hook and the widget share one cache entry, so the widget shows the new row a
 Pass the same values to both. A different `environment`, a different `chainIds` list, or the same `chainIds` in a different order is a separate cache entry, and the widget does not update.
 :::
 
-- **Each wait spends lookups.** It polls past the cache up to 6 times over about 51 seconds, and stops at the first response that contains the hash. Do not wait on a chain the history does not cover.
+- **Each wait spends lookups.** It polls past the cache up to 6 times over about 51 seconds, and stops at the first response that contains the hash. Every poll counts toward the [monthly limits](/wallets/transaction-history/reference#limits), so do not wait on a chain the history does not cover.
 - **Leave out `query: { enabled: false }` when the widget is always on screen.** With it, the hook sends no request until you call `waitForTransaction`.
 - **With `useSendCalls`, wait for the receipt's `transactionHash`.** The id that `wallet_sendCalls` returns is not a transaction hash.
 
@@ -125,7 +125,7 @@ Pass the same values to both. A different `environment`, a different `chainIds` 
 | List | Transactions loaded | Rows grouped by day, with **Load more** when there are older ones |
 | Details | The user selected a row | Amounts, counterparties, fees and an explorer link |
 | Error | The first page failed to load | A message and **Try again** |
-| Budget spent | The monthly lookup budget is used up | "Transaction history is unavailable until next month: the monthly limit was reached." No **Try again**, and Refresh and **Load more** are hidden |
+| Limit reached | A [monthly lookup limit](/wallets/transaction-history/reference#limits) is reached | "Transaction history is unavailable until next month: the monthly limit was reached." No **Try again**, and Refresh and **Load more** are hidden |
 
 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 16 }}>
   <img src="/img/tx_history_loading.png" alt="The widget in its loading state" width={200} />
@@ -155,7 +155,7 @@ If your app sends a Content Security Policy, the widget needs two additions.
 | Transaction history | `connect-src` | The Data API origin |
 | Token, NFT and chain images | `img-src` | Third-party hosts, not a fixed list |
 
-Token and chain icons come from the history provider's image hosts, and NFT previews load from wherever the NFT is hosted. To show every image, allow `https:` in `img-src`:
+Token and chain icons load from third-party image hosts, and NFT previews load from wherever the NFT is hosted. To show every image, allow `https:` in `img-src`:
 
 ```
 img-src 'self' data: https:

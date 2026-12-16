@@ -4,6 +4,10 @@ import { Card, Cards } from "@components/Cards";
 
 Transaction History shows what a user's ZeroDev wallet has done: sends, receives, swaps, mints, approvals and contract calls, with token amounts, NFT previews and a details page for each transaction. It covers 39 mainnets and 6 testnets through one request.
 
+:::info
+Transaction History is in Alpha. It works on mainnet and testnet today, and the API and the limits below can change between releases. [Tell us](https://zerodev.app/contact) what you build with it.
+:::
+
 <img src="/img/tx_history_list.png" alt="The transaction history widget showing a list of transactions" width={360} />
 
 ## Before you start
@@ -79,12 +83,21 @@ A list shows one environment at a time: every mainnet, or every testnet. To narr
 
 ## Lookups and freshness
 
-The history provider is queried through a cache. Opening the widget or mounting the hook reuses a recent answer when there is one. Two actions always go past the cache and fetch the latest state:
+History is served through a cache. Opening the widget or mounting the hook reuses a recent answer when there is one. A request that cannot be answered from the cache is a **lookup**. Two actions are always lookups, because they fetch the latest state:
 
 - The **Refresh** control in the widget, or `refresh()` on the hook.
 - `waitForTransaction(hash)`, which polls until a transaction you just sent shows up.
 
-Every query that reaches the provider spends one lookup from a monthly budget. When the budget is spent, requests that need a new lookup are refused until the start of the next UTC month. The widget then hides Refresh and tells the user that history is unavailable until next month.
+Lookups are counted per month:
+
+| Limit | Lookups per calendar month (UTC) |
+| --- | --- |
+| Per wallet | 500 |
+| Per project | 8,000 |
+
+When either limit is reached, requests that need a lookup are refused until the start of the next month. Answers that are still in the cache keep loading. The widget then hides Refresh and tells the user that history is unavailable until next month. See [Limits](/wallets/transaction-history/reference#limits) for the details.
+
+If your project needs higher limits, [reach out to us](https://zerodev.app/contact).
 
 ## Next steps
 

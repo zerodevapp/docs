@@ -1,5 +1,9 @@
 # Reference [Data model, chains, errors and limits]
 
+:::info
+Transaction History is in Alpha. The types and limits on this page can change between releases.
+:::
+
 ## Data model
 
 The hook's `data.pages` is a list of responses. The types are exported from `@zerodev/wallet-data`.
@@ -57,7 +61,7 @@ type TransactionHistoryTransaction = {
 
 ### Unparsed item
 
-A transaction the provider could not interpret. Show it as a row without details, or skip it.
+A transaction that could not be interpreted. Show it as a row without details, or skip it.
 
 ```ts
 type UnparsedTransactionHistoryItem = {
@@ -224,9 +228,9 @@ What each status of a `DataApiError` means:
 | --- | --- | --- |
 | 400 | The request is wrong, for example a `chainIds` entry of the other environment. A developer error. | A generic failure. Read `error.message` in development. |
 | 401 | The session expired or does not match the wallet. | Ask the user to sign in again. A retry cannot help. |
-| 429, body `reason: 'quota_exhausted'` | The monthly lookup budget is spent. | History is unavailable until next month. Do not offer a retry. Detect it with `isQuotaExhaustedError(error)`. |
+| 429, body `reason: 'quota_exhausted'` | A [monthly lookup limit](#limits) is reached. | History is unavailable until next month. Do not offer a retry. Detect it with `isQuotaExhaustedError(error)`. |
 | 429, any other reason | Too many requests in a short time. | Ask the user to try again in a moment. |
-| 502 | The history provider failed. | A generic failure with a retry. |
+| 502 | History could not be loaded. | A generic failure with a retry. |
 | 503 | The service is briefly unavailable. | A generic failure with a retry. |
 
 ```tsx
@@ -248,15 +252,29 @@ function message(error: Error) {
 | Network failure, or 502 | 2, for 3 attempts in total |
 | 429 or 503 with a `Retry-After` of 30 seconds or less | 1, after that wait |
 | 429 or 503 with a longer wait or none | 0 |
-| Spent monthly budget | 0 |
+| Reached monthly limit | 0 |
 | 400, 401, or a response of the wrong shape | 0 |
 
-## Caching and limits
+## Caching
 
-- **Client.** The hook treats a loaded feed as fresh for 30 seconds. Override it with `query.staleTime`.
-- **Server.** Ordinary loads reuse a recent answer. `refresh()` and `waitForTransaction()` always fetch the latest state for the first page.
-- **Monthly budget.** Every query that reaches the history provider spends one lookup. When the budget is spent, requests that need a lookup get a 429 with `reason: 'quota_exhausted'` until the start of the next UTC month.
+- **In your app.** The hook treats a loaded feed as fresh for 30 seconds. Override it with `query.staleTime`.
+- **On our side.** The first page of a feed is cached for 60 seconds, and older pages for 30 minutes. `refresh()` and `waitForTransaction()` skip the cache for the first page and replace what is cached.
 - **Page size.** A page holds up to 100 items.
+
+## Limits
+
+A request that cannot be answered from the cache is a **lookup**. Every `refresh()` and every poll of `waitForTransaction()` is a lookup. Loading history that is still cached is not.
+
+| Limit | Lookups per calendar month (UTC) |
+| --- | --- |
+| Per wallet | 500 |
+| Per project | 8,000 |
+
+- **When a limit is reached**, requests that need a lookup get a 429 with `reason: 'quota_exhausted'` until the start of the next month. Cached answers keep loading. The hook does not retry, and `isQuotaExhaustedError(error)` tells you to stop offering a retry.
+- **What uses lookups fastest** is `waitForTransaction`, at up to 6 per call. Call it once per transaction the user sends, and not on a chain the history does not cover.
+- **Short bursts** of requests can also be refused with a 429 that names a wait in `Retry-After`. The hook retries once when the wait is 30 seconds or less.
+
+If your project needs higher limits, [reach out to us](https://zerodev.app/contact).
 
 ## Privacy
 
