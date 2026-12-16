@@ -1,0 +1,170 @@
+# TxHistory [The prebuilt transaction history widget]
+
+`<TxHistory />` fetches the connected ZeroDev wallet's history and renders it: a list grouped by day, a details page for each transaction, and the loading, empty and error states.
+
+```tsx
+import { TxHistory } from '@zerodev/wallet-react-ui'
+
+<TxHistory dataApi={{ environment: 'testnet' }} onClose={() => setOpen(false)} />
+```
+
+Render it inside the Wagmi and TanStack Query providers, with the kit stylesheet imported once at your app entry. See [Installation](/wallets/auth/wallet-ui-kit/installation).
+
+:::info
+In Next.js, render `<TxHistory />` from a Client Component. Add `'use client'` at the top of the file that imports it.
+:::
+
+## Props
+
+| Prop | Type | Description |
+| --- | --- | --- |
+| `dataApi` | `TxHistoryDataApi` | What to read. See the fields below. |
+| `onClose` | `() => void` | Shows the close button and fires when the user clicks it. Leave it out when the widget sits inline in a page or a tab. |
+| `size` | `'sm' \| 'md' \| 'lg'` | Card size, as on [`<ConnectWallet />`](/wallets/auth/wallet-ui-kit/connect-wallet). |
+| `className` | `string` | Class for the outer card. |
+
+`TxHistoryDataApi` has these fields:
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `environment` | `'mainnet' \| 'testnet'` | Which chains to read. Defaults to `'mainnet'`. |
+| `chainIds` | `DataApiChainId[]` | Narrows the list to these chains. Leave it out for every chain of the environment. See [Work with wagmi chains](/wallets/transaction-history/use-transaction-history#work-with-wagmi-chains). |
+| `baseUrl` | `string` | Overrides the Data API origin. You rarely need it. |
+
+:::warning
+`environment` defaults to `'mainnet'`. A testnet app that forgets `environment: 'testnet'` gets "No transactions yet" with no error.
+:::
+
+## Show it in a modal
+
+The widget is a card. Put it in your own overlay and close it from `onClose`.
+
+```tsx
+import { TxHistory } from '@zerodev/wallet-react-ui'
+import { useState } from 'react'
+
+export function HistoryButton() {
+  const [open, setOpen] = useState(false)
+
+  return (
+    <>
+      <button onClick={() => setOpen(true)}>History</button>
+      {open && (
+        <div className="overlay">
+          <TxHistory
+            dataApi={{ environment: 'testnet' }}
+            onClose={() => setOpen(false)}
+          />
+        </div>
+      )}
+    </>
+  )
+}
+```
+
+## Show it inline
+
+Without `onClose` the close button is not rendered, so the widget can be a tab or a section of a page.
+
+```tsx
+<TxHistory dataApi={{ environment: 'testnet' }} />
+```
+
+## Refresh the history after sending a transaction
+
+A new transaction takes a few seconds to reach the history. To show it without asking the user to press Refresh, call `useTransactionHistory` with the same `dataApi` object the widget gets, and wait for the hash after you send.
+
+```tsx
+import {
+  TxHistory,
+  type TxHistoryDataApi,
+  useTransactionHistory,
+} from '@zerodev/wallet-react-ui'
+import { useSendTransaction } from 'wagmi'
+
+const dataApi: TxHistoryDataApi = { environment: 'testnet' }
+
+export function Wallet() {
+  // The widget is not always on screen, so this hook does not load history
+  // itself. It only waits for new transactions.
+  const history = useTransactionHistory({ ...dataApi, query: { enabled: false } })
+  const { sendTransactionAsync } = useSendTransaction()
+
+  async function send() {
+    const hash = await sendTransactionAsync({ to, value })
+    await history.waitForTransaction(hash)
+  }
+
+  return (
+    <>
+      <button onClick={send}>Send</button>
+      <TxHistory dataApi={dataApi} />
+    </>
+  )
+}
+```
+
+The hook and the widget share one cache entry, so the widget shows the new row as soon as the wait finds it.
+
+:::warning
+Pass the same values to both. A different `environment`, a different `chainIds` list, or the same `chainIds` in a different order is a separate cache entry, and the widget does not update.
+:::
+
+- **Each wait spends lookups.** It polls past the cache up to 6 times over about 51 seconds, and stops at the first response that contains the hash. Do not wait on a chain the history does not cover.
+- **Leave out `query: { enabled: false }` when the widget is always on screen.** With it, the hook sends no request until you call `waitForTransaction`.
+- **With `useSendCalls`, wait for the receipt's `transactionHash`.** The id that `wallet_sendCalls` returns is not a transaction hash.
+
+## States
+
+| State | When | What the user sees |
+| --- | --- | --- |
+| Loading | The wallet is connecting or the first page is loading | Placeholder rows |
+| Signed out | No wallet is connected | A prompt to sign in |
+| Unsupported wallet | A wallet other than ZeroDev Wallet is connected | "Transaction history is available for ZeroDev wallets only." |
+| Empty | The wallet has no transactions in this environment | "No transactions yet" |
+| List | Transactions loaded | Rows grouped by day, with **Load more** when there are older ones |
+| Details | The user selected a row | Amounts, counterparties, fees and an explorer link |
+| Error | The first page failed to load | A message and **Try again** |
+| Budget spent | The monthly lookup budget is used up | "Transaction history is unavailable until next month: the monthly limit was reached." No **Try again**, and Refresh and **Load more** are hidden |
+
+<div style={{ display: 'flex', flexWrap: 'wrap', gap: 16 }}>
+  <img src="/img/tx_history_loading.png" alt="The widget in its loading state" width={200} />
+  <img src="/img/tx_history_empty.png" alt="The widget with no transactions" width={200} />
+  <img src="/img/tx_history_details.png" alt="The details page of a transaction" width={200} />
+  <img src="/img/tx_history_error.png" alt="The widget after the first page failed to load" width={200} />
+</div>
+
+The Refresh control shows how old the first page is. It fetches the latest history and locks for 10 seconds after a click.
+
+## Theming
+
+The widget follows the kit's theme, which reads two attributes on `<html>`:
+
+```html
+<html data-zd-mode="dark" data-zd-brand="plain">
+```
+
+`data-zd-mode` is `light` or `dark`. `data-zd-brand` is `branded` or `plain`.
+
+## Content Security Policy
+
+If your app sends a Content Security Policy, the widget needs two additions.
+
+| Request | Directive | Hosts |
+| --- | --- | --- |
+| Transaction history | `connect-src` | The Data API origin |
+| Token, NFT and chain images | `img-src` | Third-party hosts, not a fixed list |
+
+Token and chain icons come from the history provider's image hosts, and NFT previews load from wherever the NFT is hosted. To show every image, allow `https:` in `img-src`:
+
+```
+img-src 'self' data: https:
+```
+
+With a stricter policy the widget still works. A blocked image falls back to the token symbol or a placeholder icon.
+
+## Next steps
+
+- [useTransactionHistory](/wallets/transaction-history/use-transaction-history): the hook behind the widget
+- [Custom UI](/wallets/transaction-history/custom-ui): render the kit's list from your own data
+- [Reference](/wallets/transaction-history/reference): supported chains and errors

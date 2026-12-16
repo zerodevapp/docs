@@ -1,0 +1,94 @@
+import { Card, Cards } from "@components/Cards";
+
+# Transaction History [Show a wallet's activity across 45 chains]
+
+Transaction History shows what a user's ZeroDev wallet has done: sends, receives, swaps, mints, approvals and contract calls, with token amounts, NFT previews and a details page for each transaction. It covers 39 mainnets and 6 testnets through one request.
+
+<img src="/img/tx_history_list.png" alt="The transaction history widget showing a list of transactions" width={360} />
+
+## Before you start
+
+- **The user signs in with ZeroDev Wallet.** History is read for the wallet the ZeroDev connector manages. There is no address parameter, so you cannot read the history of another address.
+- **Other wallets get no history.** With MetaMask or another external wallet connected, no request is sent. The widget says history is not available, and the hook returns `unsupportedWallet: true`.
+- **Your app already has Wagmi and TanStack Query set up.** If it does not, follow the [quickstart](/wallets/quickstart) first.
+
+## Choose how to build
+
+<Cards>
+  <Card icon="transaction" title="Prebuilt widget">
+    [`<TxHistory />`](/wallets/transaction-history/tx-history) renders the list, the details page, loading and error states, and a Refresh control. One component, no data code.
+  </Card>
+  <Card icon="send" title="Your own UI">
+    [`useTransactionHistory`](/wallets/transaction-history/use-transaction-history) returns the same data as a TanStack infinite query. Render it however you like.
+  </Card>
+</Cards>
+
+## Quickstart
+
+::::steps
+
+### Install
+
+:::code-group
+
+```bash [npm]
+npm i @zerodev/wallet-react-ui
+```
+
+```bash [yarn]
+yarn add @zerodev/wallet-react-ui
+```
+
+```bash [pnpm]
+pnpm add @zerodev/wallet-react-ui
+```
+
+```bash [bun]
+bun add @zerodev/wallet-react-ui
+```
+
+:::
+
+:::info
+Upgrade all `@zerodev/wallet-*` packages together. Each release pins exact versions of the others.
+:::
+
+If your app does not use the Wallet UI Kit yet, [install it and add its stylesheet](/wallets/auth/wallet-ui-kit/installation) first.
+
+### Render the widget
+
+```tsx
+import { TxHistory } from '@zerodev/wallet-react-ui'
+
+export function Activity({ onClose }: { onClose: () => void }) {
+  return <TxHistory dataApi={{ environment: 'testnet' }} onClose={onClose} />
+}
+```
+
+The widget shows its loading state while the wallet connects, and asks the user to sign in when no wallet is connected.
+
+### Pick the environment
+
+:::warning
+`environment` defaults to `'mainnet'`. An app on Sepolia or another testnet must pass `environment: 'testnet'`, or the list is empty with no error.
+:::
+
+A list shows one environment at a time: every mainnet, or every testnet. To narrow it to specific chains, pass [`chainIds`](/wallets/transaction-history/use-transaction-history#work-with-wagmi-chains).
+
+::::
+
+## Lookups and freshness
+
+The history provider is queried through a cache. Opening the widget or mounting the hook reuses a recent answer when there is one. Two actions always go past the cache and fetch the latest state:
+
+- The **Refresh** control in the widget, or `refresh()` on the hook.
+- `waitForTransaction(hash)`, which polls until a transaction you just sent shows up.
+
+Every query that reaches the provider spends one lookup from a monthly budget. When the budget is spent, requests that need a new lookup are refused until the start of the next UTC month. The widget then hides Refresh and tells the user that history is unavailable until next month.
+
+## Next steps
+
+- [TxHistory](/wallets/transaction-history/tx-history): props, states and recipes for the widget
+- [useTransactionHistory](/wallets/transaction-history/use-transaction-history): build your own list
+- [Custom UI](/wallets/transaction-history/custom-ui): reuse the kit's list with your own data
+- [Reference](/wallets/transaction-history/reference): data model, supported chains, errors

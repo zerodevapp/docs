@@ -639,6 +639,32 @@ export default defineConfig({
             ],
           },
           {
+            text: "Transaction History",
+            collapsed: true,
+            items: [
+              {
+                text: "Overview",
+                link: "/wallets/transaction-history",
+              },
+              {
+                text: "TxHistory",
+                link: "/wallets/transaction-history/tx-history",
+              },
+              {
+                text: "useTransactionHistory",
+                link: "/wallets/transaction-history/use-transaction-history",
+              },
+              {
+                text: "Custom UI",
+                link: "/wallets/transaction-history/custom-ui",
+              },
+              {
+                text: "Reference",
+                link: "/wallets/transaction-history/reference",
+              },
+            ],
+          },
+          {
             text: "Wallet UI Kit",
             collapsed: true,
             items: [

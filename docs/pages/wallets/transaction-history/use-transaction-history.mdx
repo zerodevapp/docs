@@ -1,0 +1,206 @@
+# useTransactionHistory [Build your own activity feed]
+
+`useTransactionHistory` returns the connected ZeroDev wallet's history as a [TanStack infinite query](https://tanstack.com/query/latest/docs/framework/react/guides/infinite-queries). It is the hook behind [`<TxHistory />`](/wallets/transaction-history/tx-history).
+
+```tsx
+import { useTransactionHistory } from '@zerodev/wallet-react-ui'
+
+export function Activity() {
+  const history = useTransactionHistory({ environment: 'testnet' })
+  const items = history.data?.pages.flatMap((page) => page.items) ?? []
+
+  if (history.unsupportedWallet) return <p>History needs a ZeroDev wallet.</p>
+  if (history.isPending) return <p>Loading…</p>
+  if (history.isError && items.length === 0) return <p>Could not load history.</p>
+
+  return (
+    <ul>
+      {items.map((item) =>
+        'kind' in item ? (
+          <li key={item.id}>Unknown transaction</li>
+        ) : (
+          <li key={item.id}>
+            {item.operation} · {item.status} · {item.chain.name}
+          </li>
+        ),
+      )}
+    </ul>
+  )
+}
+```
+
+A page holds two kinds of item. A parsed transaction has an `operation`, a `status`, amounts and fees. An item with `kind: 'unparsed'` is a transaction the provider could not interpret, and it carries only a hash, and a chain and timestamp when known. Every item has an `id`. See the [data model](/wallets/transaction-history/reference#data-model).
+
+:::info
+The hook is exported from `@zerodev/wallet-react-ui` and from `@zerodev/wallet-data`. An app that does not use the Wallet UI Kit installs `@zerodev/wallet-data` and imports it from there.
+:::
+
+## Parameters
+
+| Parameter | Type | Description |
+| --- | --- | --- |
+| `environment` | `'mainnet' \| 'testnet'` | Which chains to read. Defaults to `'mainnet'`. |
+| `chainIds` | `DataApiChainId[]` | Narrows the feed to these chains. Leave it out for every chain of the environment. |
+| `query` | TanStack query options | Options such as `enabled` and `staleTime`. The query key, the query function and the paging options are set by the hook. |
+| `config` | Wagmi `Config` | A Wagmi config, when the hook is used outside a `WagmiProvider`. |
+| `baseUrl` | `string` | Overrides the Data API origin. You rarely need it. |
+
+:::warning
+`environment` defaults to `'mainnet'`. A testnet app must pass `'testnet'`, or the feed is empty with no error.
+:::
+
+`environment` and `chainIds` are part of the feed's identity. Changing either starts a new query.
+
+## Return value
+
+The hook returns the TanStack infinite query result, with `data.pages`, `fetchNextPage`, `hasNextPage`, `isPending`, `isFetchingNextPage`, `error` and the rest, plus these fields:
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `refresh` | `() => Promise` | Refetches every loaded page and fetches the first page past the cache. Spends one lookup. |
+| `waitForTransaction` | `(txHash: string) => Promise<boolean>` | Resolves `true` once the hash is in a loaded page. Checks the loaded pages first, then refreshes at most 6 times over about 51 seconds. Resolves `false` on timeout, on unmount, or when the monthly budget is spent. |
+| `isLoadMoreError` | `boolean` | `true` when the last `fetchNextPage` failed. The loaded pages stay. |
+| `isRefreshError` | `boolean` | `true` when a refetch or `refresh()` failed with pages already loaded. |
+| `unsupportedWallet` | `boolean` | `true` when a wallet other than ZeroDev Wallet is connected. Nothing is fetched. |
+
+## Load more
+
+```tsx
+const history = useTransactionHistory({ environment: 'testnet' })
+const hasMore =
+  history.hasNextPage && history.data?.pages.at(-1)?.hasMore !== false
+
+{hasMore && (
+  <button
+    onClick={() => history.fetchNextPage()}
+    disabled={history.isFetchingNextPage}
+  >
+    Load more
+  </button>
+)}
+```
+
+`hasNextPage` alone is not enough. It is `true` whenever the last page came with a cursor, and a page with a few items can come with a cursor that leads to an empty page. Each page also carries `hasMore`, the best estimate of whether older items exist, and the check above is the one `<TxHistory />` uses.
+
+## Show a transaction right after sending it
+
+```tsx
+const history = useTransactionHistory({ environment: 'testnet' })
+const { sendTransactionAsync } = useSendTransaction()
+
+async function send() {
+  const hash = await sendTransactionAsync({ to, value })
+  const found = await history.waitForTransaction(hash)
+}
+```
+
+- **Each wait spends lookups.** Every poll goes past the cache, up to 6 per call.
+- **With `useSendCalls`, wait for the receipt's `transactionHash`.** The id that `wallet_sendCalls` returns is not a transaction hash.
+- **To refresh a `<TxHistory />` widget this way**, see [Refresh the history after sending a transaction](/wallets/transaction-history/tx-history#refresh-the-history-after-sending-a-transaction).
+
+## Work with wagmi chains
+
+Wagmi and viem identify a chain by its number, such as `11155111`. Transaction History uses chain ids such as `'ethereum-sepolia'`, and they cannot be guessed from the number or the name. Two helpers convert between them. The full list is in the [reference](/wallets/transaction-history/reference#supported-chains).
+
+```ts
+import { dataApiChainId, eip155ChainId } from '@zerodev/wallet-react-ui'
+
+dataApiChainId(11155111) // 'ethereum-sepolia'
+dataApiChainId(421614) // undefined: no history for Arbitrum Sepolia
+
+eip155ChainId('arbitrum') // 42161
+```
+
+### Show history for your configured chains
+
+```tsx
+const chains = useChains()
+const chainIds = chains.flatMap((chain) => dataApiChainId(chain.id) ?? [])
+
+const history = useTransactionHistory({
+  environment: 'testnet',
+  ...(chainIds.length > 0 && { chainIds }),
+})
+```
+
+:::warning
+An empty `chainIds` throws a `TypeError` before any request is sent. Leave the parameter out when your list is empty. Every id must also belong to the chosen `environment`, or the request fails with `400: invalid chainIds`.
+:::
+
+### Check whether a chain has history
+
+```tsx
+const { chain } = useAccount()
+const supported = chain !== undefined && dataApiChainId(chain.id) !== undefined
+```
+
+### Switch to the chain of a transaction
+
+Each item names its chain in `chainId`. Convert it back to switch the wallet to that chain.
+
+```tsx
+const { switchChain } = useSwitchChain()
+
+const id = item.chainId ? eip155ChainId(item.chainId) : undefined
+if (id !== undefined) switchChain({ chainId: id })
+```
+
+An unparsed item can come without a `chainId`, and `eip155ChainId` returns `undefined` for a chain that is newer than your installed package.
+
+### Follow the selected chain in a multi-chain app
+
+A feed shows one environment at a time. In an app with mainnets and testnets configured, derive both values from the selected chain.
+
+```tsx
+const { chain } = useAccount()
+const chains = useChains()
+
+const testnet = Boolean(chain?.testnet)
+const chainIds = chains
+  .filter((configured) => Boolean(configured.testnet) === testnet)
+  .flatMap((configured) => dataApiChainId(configured.id) ?? [])
+
+const history = useTransactionHistory({
+  environment: testnet ? 'testnet' : 'mainnet',
+  ...(chainIds.length > 0 && { chainIds }),
+})
+```
+
+## Use it outside React
+
+`getTransactionHistory` fetches one page with a Wagmi config. It is exported from `@zerodev/wallet-data`.
+
+```ts
+import { getTransactionHistory } from '@zerodev/wallet-data'
+
+const firstPage = await getTransactionHistory(config, { environment: 'testnet' })
+const nextPage = firstPage.next
+  ? await getTransactionHistory(config, { environment: 'testnet', next: firstPage.next })
+  : undefined
+```
+
+To call it from your own TanStack query, pass the retry policy the hook uses. It does not retry a request that cannot succeed, such as an expired session or a spent budget.
+
+```ts
+import {
+  getTransactionHistory,
+  transactionHistoryRetry,
+  transactionHistoryRetryDelay,
+} from '@zerodev/wallet-data'
+
+useQuery({
+  queryKey: ['my-history', address],
+  queryFn: ({ signal }) => getTransactionHistory(config, { signal }),
+  retry: transactionHistoryRetry,
+  retryDelay: transactionHistoryRetryDelay,
+})
+```
+
+## Images
+
+`imageUri` and `iconUri` on an item are third-party URLs. Render them with a fallback, because an image can be missing or blocked by your [Content Security Policy](/wallets/transaction-history/tx-history#content-security-policy).
+
+## Next steps
+
+- [Custom UI](/wallets/transaction-history/custom-ui): reuse the kit's list and details page
+- [Reference](/wallets/transaction-history/reference): data model, supported chains, errors

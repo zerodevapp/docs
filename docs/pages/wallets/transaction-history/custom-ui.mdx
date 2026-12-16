@@ -1,0 +1,120 @@
+# Custom UI [Reuse the kit's list with your own data or layout]
+
+`<TxHistory />` is two layers. The outer one fetches. The inner one, `<TxHistoryView />`, only renders. Use the inner layer when you want the kit's list and details page but supply the data yourself: in tests, in Storybook, or from your own backend.
+
+| Component | Fetches | Renders |
+| --- | --- | --- |
+| [`<TxHistory />`](/wallets/transaction-history/tx-history) | yes, through `useTransactionHistory` | the full widget |
+| `<TxHistoryView />` | no | the full widget, from a `feed` you pass |
+
+To build a list from scratch with your own markup, use [`useTransactionHistory`](/wallets/transaction-history/use-transaction-history) and skip this page.
+
+## TxHistoryView
+
+```tsx
+import { type HistoryFeed, TxHistoryView } from '@zerodev/wallet-react-ui'
+
+const feed: HistoryFeed = { status: 'loading' }
+
+<TxHistoryView feed={feed} onClose={() => setOpen(false)} />
+```
+
+| Prop | Type | Description |
+| --- | --- | --- |
+| `feed` | `HistoryFeed` | The state to render. See below. |
+| `onClose` | `() => void` | Shows the close button. Leave it out to render inline. |
+| `size` | `'sm' \| 'md' \| 'lg'` | Card size. |
+| `className` | `string` | Class for the outer card. |
+
+## The feed
+
+`HistoryFeed` is a union with one member per state of the widget.
+
+```ts
+type HistoryFeed =
+  | { status: 'loading' }
+  // No wallet is connected, so nothing will load.
+  | { status: 'disconnected' }
+  // A wallet other than ZeroDev Wallet is connected.
+  | { status: 'unsupported' }
+  | { status: 'error'; error: Error; retry: () => void }
+  | {
+      status: 'ready'
+      entries: TxHistoryEntry[]
+      hasMore: boolean
+      loadingMore: boolean
+      loadMore: () => void
+      // Set when fetching the next page failed. The loaded entries stay.
+      loadMoreError?: Error
+      // Unix seconds at which the first page was fetched.
+      updatedAt?: number
+      refreshing: boolean
+      refresh: () => void
+      // Set when the last refresh failed. The loaded entries stay.
+      refreshError?: Error
+    }
+```
+
+In the `error` member, the widget picks its message from the error. A `DataApiError` with status 401 reads "Your session expired. Sign in again." and hides **Try again**. Any other error reads "Couldn't load transactions. Try again."
+
+## Turn items into rows
+
+A feed holds `TxHistoryEntry` rows, not raw history items. `toTxHistoryEntry` does the conversion: it writes the title, formats the amount, and picks the icon.
+
+```tsx
+import { toTxHistoryEntry } from '@zerodev/wallet-react-ui'
+
+const entries = items.flatMap((item) => toTxHistoryEntry(item) ?? [])
+```
+
+It returns `undefined` for an item it cannot place in the list, which is an unparsed item without a timestamp. The `flatMap` above drops those.
+
+The types of a row's fields are exported too, for a component that takes a row as a prop: `TxHistoryEntry`, `TxHistoryStatus`, `AssetFallback` and `StackedAsset`.
+
+## Mock data for tests and stories
+
+`@zerodev/wallet-data/fixtures` has one history item for every shape the API produces: each operation, each status, NFTs, approvals, missing token details, and unparsed items. Every fixture has its own `id`, so the list renders as one feed.
+
+```tsx
+import { TRANSACTION_HISTORY_FIXTURE_LIST } from '@zerodev/wallet-data/fixtures'
+import {
+  type HistoryFeed,
+  toTxHistoryEntry,
+  TxHistoryView,
+} from '@zerodev/wallet-react-ui'
+
+const feed: HistoryFeed = {
+  status: 'ready',
+  entries: TRANSACTION_HISTORY_FIXTURE_LIST.flatMap(
+    (item) => toTxHistoryEntry(item) ?? [],
+  ),
+  hasMore: false,
+  loadingMore: false,
+  loadMore: () => {},
+  refreshing: false,
+  refresh: () => {},
+}
+
+export function HistoryStory() {
+  return <TxHistoryView feed={feed} />
+}
+```
+
+To pick one shape, use `TRANSACTION_HISTORY_FIXTURES`, which is keyed by name:
+
+```ts
+import { TRANSACTION_HISTORY_FIXTURES } from '@zerodev/wallet-data/fixtures'
+
+const approval = TRANSACTION_HISTORY_FIXTURES.approveUnlimited
+```
+
+Fixture names are never removed. The values behind them are test data and can change in any release to follow the API, so do not assert on exact amounts or hashes.
+
+:::info
+The fixtures live in `@zerodev/wallet-data`. Install it as a dev dependency if your app only depends on `@zerodev/wallet-react-ui`.
+:::
+
+## Next steps
+
+- [useTransactionHistory](/wallets/transaction-history/use-transaction-history): the data behind the feed
+- [Reference](/wallets/transaction-history/reference): the fields of a history item
