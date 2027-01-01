@@ -213,6 +213,10 @@ export default defineConfig({
                 link: "/get-started/sdks/setup-project",
               },
               {
+                text: "Protect your project ID",
+                link: "/get-started/sdks/protect-project-id",
+              },
+              {
                 text: "Client-side",
                 collapsed: true,
                 items: [

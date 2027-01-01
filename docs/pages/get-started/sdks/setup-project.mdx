@@ -25,6 +25,10 @@ To sponsor user operations, you need a gas-sponsorship policy on the project.
 
 Go to the `Gas Policies` section of your dashboard, select the network you created the project on, and toggle `Sponsor all transactions`.
 
+:::warning
+Use `Sponsor all transactions` for testing only. Before you go live, turn it off and add [gas policies](/api-and-toolings/infrastructure/gas-policies) in its place. See [Protect your project ID](/get-started/sdks/protect-project-id).
+:::
+
 <p align="center">
   <img src="/img/project_policy.png" width="80%" />
 </p>
@@ -32,6 +36,10 @@ Go to the `Gas Policies` section of your dashboard, select the network you creat
 ## Copy your RPC URL
 
 From the project home page, copy the RPC URL — you'll pass it to the SDK when constructing clients (typically as a `ZERODEV_RPC` environment variable).
+
+:::warning[Protect your RPC URL]
+The RPC URL contains your project ID. Treat it like an API key: anyone who has it can use your project and spend your gas sponsorship. If only your servers use it, keep it private and add an IP allowlist. See [Protect your project ID](/get-started/sdks/protect-project-id).
+:::
 
 <p align="center">
   <img src="/img/dashboard_project_home.png" width="80%" />
