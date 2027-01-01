@@ -1,0 +1,42 @@
+---
+title: Protect your project ID
+description: Keep your ZeroDev project ID private, restrict who can use it with an IP allowlist, and limit your gas spend.
+---
+
+# Protect your project ID [Treat your project ID like an API key.]
+
+Anyone who has your project ID can send requests as your project, use up its limits and spend your gas sponsorship. By default, a project accepts bundler and gas sponsorship requests from any address.
+
+Your RPC URL contains your project ID, so protect it the same way.
+
+What to do depends on where your project ID is used.
+
+## Backend only
+
+Use this setup if only your own servers talk to ZeroDev.
+
+1. **Keep the project ID on your servers.** Store it in a server-side environment variable or a secret manager. Don't put it in client code, a public repository, logs or screenshots.
+2. **Add an IP allowlist.** Open your project in the [ZeroDev dashboard](https://dashboard.zerodev.app/), find **Access control**, and add an IP rule for each address or CIDR range your servers send requests from.
+3. **Set gas limits.** Use [gas policies](/api-and-toolings/infrastructure/gas-policies) to cap the gas you sponsor per transaction and for the whole project.
+
+:::warning[Add only IP rules]
+A request is accepted if it matches **any** rule. If you add an origin rule next to your IP rules, a caller from another address can get in by matching the origin.
+:::
+
+Before you add the first rule, list every address your servers use. Once a project has a rule, requests that match none of its rules are rejected. If your hosting provider changes your outbound addresses, set up fixed ones first. New rules can take a few minutes to apply.
+
+## Browser and mobile apps
+
+Users can find the project ID in any app that runs on their device, even if you set it through an environment variable. You can't hide it, so limit what it can do:
+
+1. **Add an origin rule for each web app.** In **Access control**, add the full origin, such as `https://app.example.com`. This stops other websites from using your project ID, but scripts can fake an origin.
+2. **Set gas limits.** Use [gas policies](/api-and-toolings/infrastructure/gas-policies) to cap the gas you sponsor per transaction and for the whole project. This is your main protection, especially for native mobile apps.
+3. **Use a separate project for your backend.** Give it IP rules only, as described in [Backend only](#backend-only).
+
+Don't use an IP allowlist on its own here. Your users connect from many addresses, so it would block them.
+
+## If your project ID leaks
+
+1. Add access rules and tighten your gas policies right away.
+2. Create a new project and move your app to it. You can't change the ID of an existing project.
+3. Contact [support@zerodev.app](mailto:support@zerodev.app) if you see activity you don't recognize.

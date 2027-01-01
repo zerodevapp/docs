@@ -41,6 +41,10 @@ Copy the project ID from the [prerequisites](#prerequisites) into a `.env` file 
 EXPO_PUBLIC_ZERODEV_PROJECT_ID=<your project id>
 ```
 
+:::warning
+Expo bundles `EXPO_PUBLIC_` variables into your app, so users can find the project ID. Set gas limits before you go live, and use a separate project for your backend. See [Protect your project ID](/get-started/sdks/protect-project-id#browser-and-mobile-apps).
+:::
+
 Install the SDK:
 
 :::code-group

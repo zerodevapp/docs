@@ -13,6 +13,10 @@ By default, ZeroDev sends traffic to a provider that's known to work well on the
 
 You can find the bundler & paymaster RPCs for a specific ZeroDev project on the [ZeroDev dashboard](https://dashboard.zerodev.app/).
 
+:::warning
+These URLs contain your project ID. Treat them like an API key: keep them private, and add an IP allowlist if only your servers use them. See [Protect your project ID](/get-started/sdks/protect-project-id).
+:::
+
 :::info
 While you can in principle use a paymaster from one provider with a bundler from another provider, in practice different providers are sometimes incompatible, so we recommend that if you want to use a specific provider, you use it for both the bundler and the paymaster.
 :::

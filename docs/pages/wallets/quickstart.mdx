@@ -61,6 +61,10 @@ ARBITRUM_SEPOLIA_RPC_URL="https://sepolia-rollup.arbitrum.io/rpc"
 - `ZERODEV_AA_HOST` is the ZeroDev bundler and paymaster host. It is optional and defaults to `https://rpc.zerodev.app`; set it only when you target staging or self-hosted infrastructure. The SDK derives the per-chain URL from this host, so the same value works across every chain.
 - `ARBITRUM_SEPOLIA_RPC_URL` is the chain RPC used by Wagmi's transport.
 
+:::warning
+Your users can see the project ID in a browser app, even when it comes from an environment variable. Set gas limits before you go live, and use a separate project for your backend. See [Protect your project ID](/get-started/sdks/protect-project-id#browser-and-mobile-apps).
+:::
+
 This example uses Arbitrum Sepolia. Replace the chain and RPC URLs if your project uses a different chain.
 
 ## Configure Wagmi
